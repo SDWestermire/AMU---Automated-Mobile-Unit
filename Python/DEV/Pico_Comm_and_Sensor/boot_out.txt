@@ -1,0 +1,4 @@
+Adafruit CircuitPython 10.1.3 on 2026-02-20; Raspberry Pi Pico with rp2040
+Board ID:raspberry_pi_pico
+UID:E6616407E37E1528
+boot.py output:
