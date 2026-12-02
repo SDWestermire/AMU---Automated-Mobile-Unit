@@ -1,0 +1,12 @@
+{"stage": "SUMMARY", "counts": [{"node": "?", "stage": "BASE_SESSION_STARTED", "count": 1}, {"node": "?", "stage": "WORKER_ERROR", "count": 1}, {"node": "1", "stage": "PANEL_VISIT", "count": 1}, {"node": "2", "stage": "PANEL_VISIT", "count": 1}, {"node": "3", "stage": "PANEL_VISIT", "count": 1}, {"node": "4", "stage": "PANEL_VISIT", "count": 1}, {"node": "?", "stage": "UI_CONTROL", "count": 1}, {"node": "1", "stage": "UI_CONTROL", "count": 1}, {"node": "2", "stage": "UI_CONTROL", "count": 1}, {"node": "3", "stage": "UI_CONTROL", "count": 1}, {"node": "4", "stage": "UI_CONTROL", "count": 1}], "dropped": 0}
+{"timestamp": "2026-11-05T09:13:16.186", "monotonic": 586111.078, "stage": "BASE_SESSION_STARTED", "node": "?", "base_session_id": "20261105_091316_186348", "schema_version": "base-session-v1"}
+{"timestamp": "2026-11-05T09:13:16.241", "monotonic": 586111.125, "stage": "WORKER_ERROR", "node": "?", "error": "could not open port '/dev/ttyS0': FileNotFoundError(2, 'The system cannot find the path specified.', None, 3)"}
+{"timestamp": "2026-11-05T09:13:16.484", "monotonic": 586111.375, "stage": "PANEL_VISIT", "node": "1", "revision": 0, "showing": false, "view": "Preflight", "receiver_active": false}
+{"timestamp": "2026-11-05T09:13:16.489", "monotonic": 586111.375, "stage": "PANEL_VISIT", "node": "2", "revision": 0, "showing": false, "view": "Preflight", "receiver_active": false}
+{"timestamp": "2026-11-05T09:13:16.489", "monotonic": 586111.375, "stage": "PANEL_VISIT", "node": "3", "revision": 0, "showing": false, "view": "Preflight", "receiver_active": false}
+{"timestamp": "2026-11-05T09:13:16.489", "monotonic": 586111.375, "stage": "PANEL_VISIT", "node": "4", "revision": 0, "showing": false, "view": "Preflight", "receiver_active": false}
+{"timestamp": "2026-11-05T09:13:46.533", "monotonic": 586141.421, "stage": "UI_CONTROL", "node": "?", "action": "STOP_ALL"}
+{"timestamp": "2026-11-05T09:13:46.533", "monotonic": 586141.421, "stage": "UI_CONTROL", "node": "1", "action": "STOP", "showing": false, "view": "Preflight"}
+{"timestamp": "2026-11-05T09:13:46.533", "monotonic": 586141.421, "stage": "UI_CONTROL", "node": "2", "action": "STOP", "showing": false, "view": "Preflight"}
+{"timestamp": "2026-11-05T09:13:46.533", "monotonic": 586141.421, "stage": "UI_CONTROL", "node": "3", "action": "STOP", "showing": false, "view": "Preflight"}
+{"timestamp": "2026-11-05T09:13:46.533", "monotonic": 586141.421, "stage": "UI_CONTROL", "node": "4", "action": "STOP", "showing": false, "view": "Preflight"}
