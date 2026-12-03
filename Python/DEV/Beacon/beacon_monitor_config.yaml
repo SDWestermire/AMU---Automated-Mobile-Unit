@@ -1,0 +1,44 @@
+#
+# RED Sprint 1126-01
+# Beacon Monitor Configuration
+#
+
+# -----------------------------------------------------------------------------
+# Synchronization Timing
+# -----------------------------------------------------------------------------
+
+beacon_interval_s: 14.0
+
+#
+# Miss tolerance before first HOLDOVER declaration.
+#
+# Example:
+#   Beacon expected at 14.0 seconds.
+#
+#   With 1.0 second tolerance:
+#
+#       0-15 seconds       -> OBSERVED
+#       15-29 seconds      -> HOLDOVER-1
+#       29-43 seconds      -> HOLDOVER-2
+#       43-57 seconds      -> HOLDOVER-3
+#       57+ seconds        -> SYNC LOST
+#
+miss_tolerance_s: 1.0
+
+
+# -----------------------------------------------------------------------------
+# Logging
+# -----------------------------------------------------------------------------
+
+monitor_beacon_logging: true
+
+monitor_beacon_log_directory: "./logs"
+
+monitor_beacon_log_file: "monitor_beacon_log.csv"
+
+
+# -----------------------------------------------------------------------------
+# Engineering
+# -----------------------------------------------------------------------------
+
+enable_debug_output: false
