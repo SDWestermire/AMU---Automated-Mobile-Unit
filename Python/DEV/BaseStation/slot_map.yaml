@@ -1,0 +1,67 @@
+### ============================================================================
+### File: slot_map.yaml
+### Version: 2 (slot_map.version is the on-air "sm" value)
+### Date: 16 November 2026
+### Creator: Steven Westermire
+### Assisted-by: Claude (Anthropic)
+###
+### SINGLE SOURCE OF TRUTH for the 14 s superframe. The same file goes on the
+### Base Station and on every AMU. Loaded by slot_map.apply_slot_map() inside
+### each config loader; it replaces the node_slots / base_station_window /
+### final_guard blocks that were copied into five YAML files and had drifted.
+###
+### Rules
+###   * Any change to a number in this file requires a version bump and a new
+###     fingerprint:   python3 slot_map.py --stamp
+###   * Validate before copying to a unit:   python3 slot_map.py
+###   * Which AMUs are fielded is NOT decided here (radio_timing.active_nodes
+###     in the unit config, or all positions when omitted).
+###
+### Change log
+###   v2  Adds beacon_window inside the Base Station window (11.0-13.0 s).
+###       Beacon moves from 4.25 s (inside AMU-04 window A, 4.125-5.375 s) to
+###       11.125 s. No AMU window moved; positions 1-4 are identical to v1.
+###   v1  Four-position matrix, Base window 11-13 s, no beacon slot.
+###
+### Frame (14.000 s, 0.125 s guard between every pair of transmit windows)
+###   0.000 -  1.250  A1 STATE      5.500 -  6.750  B1 ATT
+###   1.375 -  2.625  A2 STATE      6.875 -  8.125  B2 ATT
+###   2.750 -  4.000  A3 STATE      8.250 -  9.500  B3 ATT
+###   4.125 -  5.375  A4 STATE      9.625 - 10.875  B4 ATT
+###  11.000 - 13.000  BASE (reserved)
+###      11.000 - 12.000  BCN beacon (TX starts 11.125, 0.73-0.78 s on air)
+###      12.000 - 13.000  reserved for Base downlink (ACK / CMD), unused today
+###  13.000 - 14.000  final guard
+### ============================================================================
+
+slot_map:
+  version: 2
+  fingerprint: "5d142f449a9fb178"
+  superframe_s: 14.0
+  guard_s: 0.125
+
+  nodes:
+    "1":
+      windows:
+        - {name: "A", start_s: 0.000, duration_s: 1.250, message: "STATE"}
+        - {name: "B", start_s: 5.500, duration_s: 1.250, message: "ATT"}
+    "2":
+      windows:
+        - {name: "A", start_s: 1.375, duration_s: 1.250, message: "STATE"}
+        - {name: "B", start_s: 6.875, duration_s: 1.250, message: "ATT"}
+    "3":
+      windows:
+        - {name: "A", start_s: 2.750, duration_s: 1.250, message: "STATE"}
+        - {name: "B", start_s: 8.250, duration_s: 1.250, message: "ATT"}
+    "4":
+      windows:
+        - {name: "A", start_s: 4.125, duration_s: 1.250, message: "STATE"}
+        - {name: "B", start_s: 9.625, duration_s: 1.250, message: "ATT"}
+
+  base_window:   {start_s: 11.000, duration_s: 2.000}
+
+  # The beacon is a Base transmission, so it lives in the Base window. tx_offset_s
+  # is measured from start_s; the transmit instant is start_s + tx_offset_s.
+  beacon_window: {start_s: 11.000, duration_s: 1.000, tx_offset_s: 0.125}
+
+  final_guard:   {start_s: 13.000, duration_s: 1.000}

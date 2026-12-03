@@ -1,0 +1,234 @@
+## ============================================================================
+## File: baseStation_config.yaml
+## Version: 6.0.6 DEV - SESSION AND TRACE INTEGRITY
+## Date: 30 October 2026
+## Creator: Steven Westermire
+## Assisted-by: Microsoft 365 Copilot Nikola
+##
+## Purpose:
+##   Defines Base Station radio, logging, telemetry freshness, ATT/FS authority,
+##   segmented timing awareness, mission assignment, connection context,
+##   lifecycle tracing, and operator-display policy. Future Maintenance and AMT
+##   keys are inert compatibility stubs until their dedicated Sprints.
+## ============================================================================
+
+
+# ---------------------------------------------------------------------------
+# MISSION ASSIGNMENT AND CONNECTION CONTEXT
+#
+# A timing slot is not an assignment. All Patrol positions start UNASSIGNED.
+# Assignment creates an indefinite passive listen state. Formal connection and
+# missed-window accounting begin only after the first valid matching frame.
+# ---------------------------------------------------------------------------
+
+
+fleet_time:
+  beacon_enabled: false      # set true for the shadow run
+  key_hex: "39b7b56a5d8183f93689e930ba0fee48"
+  frame_s: 14.0              # = radio_timing.superframe_s
+  beacon_offset_s: 4.25
+  slot_map_version: 2        # = radio_timing.slot_map_version
+  beacon_to_addr: 0
+  late_limit_s: 0.30
+  
+  
+mission_assignment:
+  mode: "staffer_controlled"
+  default_assignment_status: "UNASSIGNED"
+  default_schedule_status: "UNSCHEDULED"
+  default_connection_status: "NOT CONNECTED"
+  default_connection_purpose: "NONE"
+  assigned_nodes: []
+
+  assignment_source_precedence:
+    - "STAFFER"
+    - "MOTHER"
+    - "INTERNAL DEFAULT"
+
+session_integrity:
+  enabled: true
+  schema_version: "base-session-v1"
+  base_session_id_source: "APPLICATION STARTUP TIMESTAMP"
+  assignment_epoch_mode: "STAFFER CONTROLLED"
+  automatic_assignment_expiration: false
+  future_boot_session_id: true
+  authoritative_recovery_owner: "LinkStateController"
+  supplemental_csv: true
+
+connection_contexts:
+  - "PATROL"
+  - "MAINTENANCE"
+  - "VALIDATION"
+  - "REGRESSION TEST"
+  - "UNKNOWN"
+  - "UNAUTHORIZED"
+
+# Future Base Station Maintenance Module compatibility stub.
+# enabled=false means these values do not activate undeveloped behavior.
+maintenance:
+  enabled: false
+  authority: "MAINTENANCE DEPARTMENT"
+  default_readiness: "NRFI"
+
+  assignment_eligibility:
+    NRFI: false
+    NMC: false
+    PMC: "STAFFER ACKNOWLEDGMENT REQUIRED"
+    FMC: true
+
+network_id: 6
+band: 915000000
+base_address: 1001
+serial_port: /dev/ttyS0
+baud_rate: 115200
+timeout: 1
+retry_count: 3
+mission_logging: Y
+log_directory: ./logs
+csv_logging: Y
+suppress_duplicates: Y
+
+# ---------------------------------------------------------------------------
+# GUI / COMMUNICATIONS AGING POLICY
+#
+# Current v0.1.4 compatibility:
+#   The six existing age thresholds remain present and unchanged.
+#
+# Next revision research controls:
+#   Adds startup acquisition, transition hysteresis, candidate/committed/
+#   suppressed transition traces, and schedule-aware inputs.
+# ---------------------------------------------------------------------------
+
+gui:
+
+  # Legacy/current link aging thresholds retained for v0.1.4 compatibility.
+  link_online_s: 5
+  link_stale_s: 15
+  link_lost_s: 60
+
+  # Independent telemetry-source freshness thresholds.
+  att_rx_stale_s: 30
+  gps_rx_stale_s: 45
+  fs_rx_stale_s: 90
+
+  # Slotted-mode communications research controls.
+  # A candidate warning must persist this long before operator display.
+  status_transition_hold_s: 0.75
+
+  # Initial operator-facing communications vocabulary for the next revision.
+  communications_labels:
+    awaiting_contact: "AWAITING CONTACT"
+    online: "ONLINE"
+    queued: "QUEUED"
+    degraded: "DEGRADED"
+    contact_lost: "CONTACT LOST"
+
+  # Initial missed-opportunity thresholds. These apply to communications only.
+  # QUEUED is healthy scheduled silence and is not a missed opportunity.
+  missed_window_policy:
+    degraded_after_missed_windows: 1
+    contact_lost_after_missed_windows: 3
+
+  # Research trace used to identify the millisecond display transition.
+  link_state_trace:
+    enabled: true
+    log_candidate_transitions: true
+    log_committed_transitions: true
+    log_suppressed_transitions: true
+    include_rx_age: true
+    include_last_message_type: true
+    include_superframe_phase: true
+    include_next_slot: true
+    include_missed_windows: true
+
+# ---------------------------------------------------------------------------
+# SPRINT 1 TASK 5 - ATT / FS AUTHORITY POLICY
+#
+# ATT is direct measurement evidence. FS is the AMU-declared health assessment.
+# Newer fully calibrated ATT restores operator-facing READY while any older FS
+# disagreement is retained in diagnostic trace. A newer current FS fault remains
+# authoritative over older, stale, invalid, or incompletely calibrated ATT.
+# ---------------------------------------------------------------------------
+
+sensor_authority:
+  imu:
+    direct_data_source: "ATT"
+    declared_health_source: "FS"
+    preserve_fresh_att_on_fs_offline: true
+    expose_conflict: true
+    stale_att_fs_ready_label: "DATA STALE - FS READY"
+    no_evidence_label: "UNKNOWN"
+
+    # Resolution labels for the next Base Station revision.
+    resolution_labels:
+      ready: "READY"
+      calibrating: "CALIBRATING"
+      degraded: "DEGRADED"
+      calibrating_data_available: "CALIBRATING - DATA AVAILABLE"
+      degraded_data_available: "DEGRADED - DATA AVAILABLE"
+      att_active_fs_offline: "ATT ACTIVE / FS OFFLINE"
+      stale_fs_ready: "DATA STALE - FS READY"
+      offline: "OFFLINE"
+      unknown: "UNKNOWN"
+
+# ---------------------------------------------------------------------------
+# SEGMENTED RADIO TIMING MATRIX
+#
+# The Base Station uses this matrix for interpretation and tracing only in the
+# next revision. AMUs remain the enforcement point. AMU-03 and AMU-04 are
+# reserved but inactive in the current two-node deployment.
+# ---------------------------------------------------------------------------
+
+radio_timing:
+  mode: "slotted"
+  slot_map_version: 1
+  superframe_s: 14.0
+
+  node_slots:
+    "1":
+      enabled: true
+      windows:
+        - name: "A"
+          start_s: 0.000
+          duration_s: 1.250
+        - name: "B"
+          start_s: 5.500
+          duration_s: 1.250
+
+    "2":
+      enabled: true
+      windows:
+        - name: "A"
+          start_s: 1.375
+          duration_s: 1.250
+        - name: "B"
+          start_s: 6.875
+          duration_s: 1.250
+
+    "3":
+      enabled: true
+      windows:
+        - name: "A"
+          start_s: 2.750
+          duration_s: 1.250
+        - name: "B"
+          start_s: 8.250
+          duration_s: 1.250
+
+    "4":
+      enabled: true
+      windows:
+        - name: "A"
+          start_s: 4.125
+          duration_s: 1.250
+        - name: "B"
+          start_s: 9.625
+          duration_s: 1.250
+
+  base_station_window:
+    start_s: 11.000
+    duration_s: 2.000
+
+  final_guard:
+    start_s: 13.000
+    duration_s: 1.000
