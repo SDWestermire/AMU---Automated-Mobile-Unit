@@ -1,0 +1,288 @@
+### botcar_config.yaml
+### Version: 6.2.3 DEV - DETERMINISTIC WINDOW OWNERSHIP
+### Date: 30 October 2026
+### Creator: Steven Westermire
+### Assisted-by: Microsoft 365 Copilot
+
+### ============================================================
+### Identity
+### ============================================================
+
+node:
+  id: 3
+  name: "AMU_03"
+
+### ============================================================
+### Pico CDC Binding Policy
+### ============================================================
+
+pico_binding_mode: "auto_data_channel"
+pico_cdc_port: null
+pico_use_by_id: false
+
+### ============================================================
+### Pico Telemetry Control (Sensor Layer)
+### ============================================================
+
+pico:
+  telemetry:
+    dataframe_version: 1
+    preferred_mode: "verbose"   # normal | condensed | verbose
+
+    sensors:
+      att_enabled: true
+      loc_enabled: true
+
+### ============================================================
+### Mission Controller Telemetry Policy
+### SINGLE SOURCE OF TRUTH
+### ============================================================
+
+telemetry:
+
+  radio_guard_s: 0.20
+
+  intervals:
+
+    # Operational telemetry
+
+    state_interval_s: 2.0
+    att_interval_s: 2.0
+    pos_interval_s: 10.0
+
+    # Supervisory telemetry
+
+    fs_interval_s: 30.0
+    hb_interval_s: 60.0
+
+  jitter:
+
+    pos_jitter_s: 2.0
+    att_jitter_s: 2.0
+
+  policy:
+
+    uplink_mode: "live"
+    telemetry_stale_s: 15
+
+### ============================================================
+### Segmented Radio Timing Policy
+### Four-position matrix; AMU-03 local slot enabled for segmented timing.
+### time.time() supplies the common superframe phase.
+### ============================================================
+
+radio_timing:
+  mode: "slotted"             # slotted | unslotted
+  slot_map_version: 1
+  superframe_s: 14.0
+  minimum_tx_budget_s: 1.0
+  max_transmissions_per_window: 1
+
+  # Deterministic operational window ownership. - SUSPENDED
+  # Window A guarantees GPS-bearing STATE. Window B guarantees ATT.
+  # HB and FS cannot preempt either operational window.
+  # A future Sprint will define their bounded transmission path.
+  # POS remains reserved and is not independently transmitted.
+  strict_window_messages: true
+  supervisory_policy: "reserved_not_transmitted"
+  message_selection_version: 2
+
+  node_slots:
+    "1":
+      enabled: true
+      windows:
+        - name: "A"
+          start_s: 0.000
+          duration_s: 1.250
+          default_message: "STATE"
+        - name: "B"
+          start_s: 5.500
+          duration_s: 1.250
+          default_message: "ATT"
+
+    "2":
+      enabled: true
+      windows:
+        - name: "A"
+          start_s: 1.375
+          duration_s: 1.250
+          default_message: "STATE"
+        - name: "B"
+          start_s: 6.875
+          duration_s: 1.250
+          default_message: "ATT"
+
+    "3":
+      enabled: true
+      windows:
+        - name: "A"
+          start_s: 2.750
+          duration_s: 1.250
+          default_message: "STATE"
+        - name: "B"
+          start_s: 8.250
+          duration_s: 1.250
+          default_message: "ATT"
+
+    "4":
+      enabled: false
+      windows:
+        - name: "A"
+          start_s: 4.125
+          duration_s: 1.250
+          default_message: "STATE"
+        - name: "B"
+          start_s: 9.625
+          duration_s: 1.250
+          default_message: "ATT"
+
+  base_station_window:
+    start_s: 11.000
+    duration_s: 2.000
+
+  final_guard:
+    start_s: 13.000
+    duration_s: 1.000
+
+### ============================================================
+### Communications (AMU ↔ Base)
+### ============================================================
+
+serial_port: "/dev/ttyS0"
+baud_rate: 115200
+network_id: 6
+band: 915000000
+
+### Base Station peer identity
+
+base_station:
+  address: 1001
+  node_id: "BASE_1001"
+
+### ============================================================
+### Mission
+### ============================================================
+
+role: "scout"
+mission_name: "Campus Test Route"
+
+### ============================================================
+### Logging
+### ============================================================
+
+mission_logging: true
+log_directory: "./logs"
+
+csv_logging: true
+telemetry_csv_logging: true
+
+### ============================================================
+### Legacy Transport / Waypoint Pacing (DO NOT REMOVE)
+### ============================================================
+
+tx_interval: 1.0
+
+max_retries: 3
+retry_delay_min: 6
+retry_delay_max: 12
+
+### ============================================================
+### Test / Backoff / ACK Behavior
+### ============================================================
+
+test_mode: true
+backoff_profile: "production"
+
+ack_timeout_s: 10.0
+ack_hb: false
+
+### ============================================================
+### QoS / Message Delivery Policy
+### ============================================================
+
+telemetry_qos:
+
+  classes:
+
+    stream:
+      description: "Fire-and-forget, no retries"
+      use_ack: false
+      retry_profile: minimal
+
+    assured:
+      description: "At least once delivery"
+      use_ack: true
+      retry_profile: standard
+
+    verified:
+      description: "Must be received and confirmed"
+      use_ack: true
+      retry_profile: aggressive
+      require_confirm: true
+
+    command:
+      description: "Mission-critical command execution"
+      use_ack: true
+      retry_profile: critical
+      require_confirm: true
+      must_execute: true
+
+  mapping:
+
+    HB: stream
+    STATE: stream
+    EVENT: verified
+    CMD: command
+
+  retry_profiles:
+
+    minimal:
+      max_retries: 0
+
+    standard:
+      max_retries: 3
+
+    aggressive:
+      max_retries: 5
+
+    critical:
+      max_retries: -1
+
+lora_response_timeout_s: 5.0
+lora_retry_delay_s: 1.0
+lora_max_retries: 1
+
+### ============================================================
+### FTM / Fleet Time Model
+### ============================================================
+
+fleet_time:
+  enabled: true
+  key_hex: "39b7b56a5d8183f93689e930ba0fee48"
+  status_interval_s: 30
+  radio: {sf: 9, bw_hz: 125000, cr: 1, preamble: 12}   # must equal AT+PARAMETER? read-back
+  params:
+    uart_latency_s: 0.0     # calibrate (section 7)
+
+### ============================================================
+### SMM / Initial State Model
+### ============================================================
+
+smm:
+  initial_lat: 33.686377
+  initial_lon: -117.789653
+  initial_heading: 0.0
+  initial_velocity: 0.0
+  nominal_velocity: 0.5
+
+### ============================================================
+### Waypoints [lat, lon]
+### ============================================================
+
+waypoints:
+  - [33.686377, -117.789653]
+  - [33.685965, -117.790052]
+  - [33.685647, -117.789599]
+  - [33.686268, -117.788997]
+  - [33.686559, -117.789462]
+  - [33.686377, -117.789653]
