@@ -73,8 +73,34 @@ def normalize_state_payload_to_loc(msg):
     return normalize_location_fields(msg.get("p", {}), fix_key="f")
 
 
-def pico_listener(pico, logger, transport, fs_transport, stop_event=None):
+def pico_listener(
+    pico,
+    logger,
+    transport,
+    fs_transport,
+    stop_event=None,
+    command_client=None,
+    guidance=None,
+):
     print("[AMU] Pico listener active")
+
+    def update_guidance():
+        if guidance is None:
+            return
+        try:
+            navigation = guidance.calculate(time.monotonic())
+        except ValueError as error:
+            print(f"[GUIDANCE WARN] invalid sensor input: {error}")
+            navigation = {
+                "state": "INVALID_INPUT",
+                "waypoint_index": guidance.waypoint_index,
+                "bearing_deg": None,
+                "heading_error_deg": None,
+                "distance_m": None,
+                "motion_enabled": False,
+            }
+        transport.update_navigation(navigation)
+
     while stop_event is None or not stop_event.is_set():
         try:
             raw = pico.readline().decode("utf-8", errors="ignore").strip()
@@ -88,16 +114,25 @@ def pico_listener(pico, logger, transport, fs_transport, stop_event=None):
             kind = msg.get("type")
             if kind == "ATT":
                 transport.update_state(att=msg)
+                if guidance is not None:
+                    guidance.update_heading(msg.get("heading"), time.monotonic())
                 fs_transport.update_sensors(
                     heading=msg.get("heading"), roll=msg.get("roll"),
                     pitch=msg.get("pitch"), calibration=msg.get("cal"), gps_fix=None)
+                update_guidance()
             elif kind in ("LOC", "STATE"):
                 loc = (normalize_location_fields(msg) if kind == "LOC"
                        else normalize_state_payload_to_loc(msg))
                 transport.update_state(loc=loc)
+                if guidance is not None:
+                    guidance.update_location(loc, time.monotonic())
                 if kind == "LOC" and loc["coordinate_encoding"] == "E6_MICRODEGREES":
                     print(f"[AMU GPS E6] lat_e6={loc['lat_e6']} lon_e6={loc['lon_e6']} fix={loc['fix']}")
                 fs_transport.update_sensors(heading=None, gps_fix=loc.get("fix", False))
+                update_guidance()
+            elif kind == "ACK" and command_client is not None:
+                if command_client.handle_ack(msg) is None:
+                    print(f"[AMU CDC WARN] unmatched command ACK seq={msg.get('seq')}")
         except Exception as error:
             if stop_event is not None and stop_event.is_set():
                 break

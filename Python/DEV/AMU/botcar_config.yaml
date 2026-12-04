@@ -161,6 +161,12 @@ base_station:
 ### Mission
 ### ============================================================
 
+navigation:
+  active_waypoint_index: 0
+  # Sensor samples older than these limits produce not-ready guidance.
+  gps_freshness_s: 2.0
+  heading_freshness_s: 2.0
+
 role: "scout"
 mission_name: "Campus Test Route"
 

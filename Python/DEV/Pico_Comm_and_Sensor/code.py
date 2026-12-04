@@ -34,9 +34,12 @@ import busio
 
 from imu_bno055 import BNO055IMU
 from GPS_LatLon import poll_gps_data
+from amu_cdc_commands import PicoCommandProcessor
 
 TX_INTERVAL_S = 0.5
 IMU_RETRY_INTERVAL_S = 5.0
+MAX_COMMAND_LINE_BYTES = 1024
+MAX_COMMAND_READ_BYTES_PER_CYCLE = 512
 CODE_VERSION = "PICO_SENSOR_6.0.0.5_NO_OFFSETS"
 GPS_PARSER_VERSION = "GPS_LATLON_6.0.0.2.2"
 COORDINATE_ENCODING = "E6_MICRODEGREES"
@@ -64,6 +67,70 @@ def write_ndjson(obj):
         usb_cdc.data.write((json.dumps(obj) + "\n").encode("utf-8"))
     except Exception as exc:
         cprint("[ERR] CDC write:", exc)
+
+
+def poll_commands(processor, command_buffer):
+    data = usb_cdc.data
+    connected = bool(data and getattr(data, "connected", False))
+    stop_application = processor.tick(time.monotonic(), connected)
+    if stop_application in ("FAILED", "UNAVAILABLE"):
+        cprint("[SAFETY WARN] safe-stop {}: {}".format(
+            processor.last_stop_reason, stop_application))
+    if not connected:
+        command_buffer.clear()
+        return
+
+    try:
+        waiting = data.in_waiting
+        if waiting <= 0:
+            return
+        chunk = data.read(min(waiting, MAX_COMMAND_READ_BYTES_PER_CYCLE))
+    except Exception as exc:
+        cprint("[ERR] CDC command read:", exc)
+        stop_application = processor.tick(time.monotonic(), False)
+        if stop_application in ("FAILED", "UNAVAILABLE"):
+            cprint("[SAFETY WARN] safe-stop {}: {}".format(
+                processor.last_stop_reason, stop_application))
+        command_buffer.clear()
+        return
+
+    if not chunk:
+        return
+    command_buffer.extend(chunk)
+    while True:
+        try:
+            newline = command_buffer.index(b"\n")
+        except ValueError:
+            if len(command_buffer) > MAX_COMMAND_LINE_BYTES:
+                command_buffer.clear()
+                write_ndjson({
+                    "type": "ACK",
+                    "seq": None,
+                    "cmd": None,
+                    "status": "REJECTED",
+                    "application": "NOT_APPLIED",
+                    "applied": False,
+                    "reason": "LINE_TOO_LONG",
+                })
+            return
+
+        if newline > MAX_COMMAND_LINE_BYTES:
+            del command_buffer[:newline + 1]
+            write_ndjson({
+                "type": "ACK",
+                "seq": None,
+                "cmd": None,
+                "status": "REJECTED",
+                "application": "NOT_APPLIED",
+                "applied": False,
+                "reason": "LINE_TOO_LONG",
+            })
+            continue
+
+        line = bytes(command_buffer[:newline]).strip()
+        del command_buffer[:newline + 1]
+        if line:
+            write_ndjson(processor.process_line(line))
 
 
 def get_initialization_offsets():
@@ -196,6 +263,7 @@ def build_location_message(seq, gps):
 
 def main():
     cprint("[BOOT]", CODE_VERSION)
+    cprint("[SAFETY] Motion commands disabled; no production motor driver configured")
 
     # The application owns one persistent I2C instance. Device drivers receive
     # this object and must not recreate the bus during reads or recovery.
@@ -207,10 +275,13 @@ def main():
     get_initialization_offsets()
     imu = try_init_imu(i2c)
     next_imu_retry = time.monotonic() + IMU_RETRY_INTERVAL_S
+    command_processor = PicoCommandProcessor()
+    command_buffer = bytearray()
     seq = 0
 
     while True:
         cycle_start = time.monotonic()
+        poll_commands(command_processor, command_buffer)
 
         if imu is None and cycle_start >= next_imu_retry:
             cprint("[INFO] Retrying BNO055 initialization")
@@ -295,6 +366,7 @@ def main():
         write_ndjson(location_message)
 
         seq += 1
+        poll_commands(command_processor, command_buffer)
         elapsed = time.monotonic() - cycle_start
         if elapsed < TX_INTERVAL_S:
             time.sleep(TX_INTERVAL_S - elapsed)

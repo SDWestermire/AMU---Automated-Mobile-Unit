@@ -134,18 +134,58 @@ Mission (M) (state control, heartbeat, ACKs):
 JSON{  "v":1, "type":"mission:M", "node_id":2, "seq":50, "ts_ms":300000,  "ms":{"state":"PATROL","code":0,"wp_idx":3,"ack_cmd":null}}Show more lines
 Priority (P) (pre‑emptive/emergency):
 JSON{  "v":1, "type":"priority:P", "node_id":2, "seq":777, "ts_ms":605010,  "prio":{"code":"E_STOP","level":"CRIT","detail":"user_press"}}Show more lines
-ACK & pacing
+CDC telemetry and command ACKs
 
-Pi responds ACK:<seq>\r\n to valid frames.
-Optional SLOW:<ms> advisories may be sent to slow down a type or globally.
-Pico may resend if no ACK within a window (e.g., 250 ms), bounded retries.
+The Pico continues publishing telemetry as newline-delimited JSON on USB CDC
+data; the human REPL and diagnostics remain on the separate CDC console.
+Telemetry messages are not acknowledged by the current Pi listener. Command
+ACKs below apply only to Pi-to-Pico commands and do not change telemetry
+cadence or payloads.
 
 7) Pi ↔ Pico Command Protocol (JSON lines)
+
 Pi → Pico:
-JSON{"cmd":"START_PATROL","args":{"waypoints":[[33.686377,-117.789653],[33.685965,-117.790052]],"speed":0.5},"seq":100}Show more lines
-Pico → Pi ACK via Mission:
-JSON{"v":1,"type":"mission:M","node_id":2,"seq":101,"ts_ms":12345, "ms":{"ack_cmd":"START_PATROL","ack_seq":100,"status":"OK","msg":"patrol initialized"}}Show more lines
-Core commands: START_PATROL, HALT, GOTO_WAYPOINT, SET_MODE, ASSIST, RETURN_HOME, CANCEL_ASSIST, EMERGENCY_STOP.
+JSON{"type":"CMD","seq":100,"cmd":"EMERGENCY_STOP","args":{}}Show more lines
+Pico → Pi, correlated to the command sequence:
+JSON{"type":"ACK","seq":100,"cmd":"EMERGENCY_STOP","status":"ACCEPTED","application":"UNAVAILABLE","applied":false}Show more lines
+
+`status` reports command receipt and validation; `application` separately
+reports `APPLIED`, `FAILED`, `UNAVAILABLE`, or `NOT_APPLIED`. `ACCEPTED` does
+not claim that an actuator moved or stopped. Sequence values are non-negative
+integers, strictly increasing for the lifetime of the Pico process. Repeating
+the exact most-recent sequence and payload returns the cached ACK without
+reapplying it; reusing that sequence with another payload is rejected, except
+that a valid HALT, STOP, or EMERGENCY_STOP may reuse a sequence to preempt.
+Lower sequence values are stale except for those preemptive safe-stop requests.
+A Pico reboot starts a new sequence history. If the Pi process restarts without
+a Pico reboot, non-stop commands from the restarted client are rejected as
+stale; stop commands remain available.
+The Pi client keeps each command pending until its matching ACK arrives and
+can resend the identical frame for replay-safe handling. The main Pi
+application currently does not call `send_command`; it only receives and
+correlates ACKs. Neither navigation guidance nor the Pi runtime currently
+issues motion commands.
+
+The Pico currently accepts HALT, STOP, EMERGENCY_STOP, and PING. Motion
+commands such as START_PATROL, GOTO_WAYPOINT, SET_MODE, ASSIST, and
+RETURN_HOME are rejected with `MOTION_DISABLED`; there is no production
+dual-motor driver, approved wheel mapping, motion envelope, or watchdog timeout
+in the repository. No motion is queued, so an emergency-stop request is
+handled directly rather than waiting behind motion. CDC disconnect triggers a
+software safe-stop; watchdog expiry also safe-stops when a timeout and active
+output are configured. The deployed Pico has no actuator output configured,
+and therefore cannot claim a physical stop or watchdog verification.
+
+Pi waypoint guidance is advisory only: valid GPS and heading inputs produce a
+bounded bearing, heading error, distance, and waypoint index in AMU navigation
+state. It does not choose speed, turn rate, or command a motor. Radio STATE
+payloads and existing telemetry remain unchanged. Guidance requires both GPS
+and ATT samples to be fresh: `navigation.gps_freshness_s` and
+`navigation.heading_freshness_s` in `Python/DEV/AMU/botcar_config.yaml` default
+to 2.0 seconds (four 0.5-second Pico publish cycles). At or beyond either
+limit, guidance reports `STALE_GPS` or `STALE_HEADING` and clears the computed
+bearing/distance. These configurable limits are advisory data-freshness checks,
+not speed, turn-rate, or hardware safety limits.
 
 8) Mission Control (state machine)
 

@@ -77,6 +77,7 @@ class AMUTransportQoS:
             "cal_valid": False,
             "gps_fix": False
         }
+        self.CURRENT_NAVIGATION = {}
 
         # Sequence counter
         self.seq = 0
@@ -201,6 +202,15 @@ class AMUTransportQoS:
                     "LEGACY_FLOAT" if valid_legacy else "NONE"
                 )
                 self.CURRENT_STATE["gps_fix"] = bool(valid_legacy)
+
+    def update_navigation(self, navigation):
+        """Store advisory guidance separately from the established radio payload."""
+        if not isinstance(navigation, dict):
+            raise TypeError("navigation state must be a mapping")
+        self.CURRENT_NAVIGATION = dict(navigation)
+
+    def get_navigation_state(self):
+        return dict(self.CURRENT_NAVIGATION)
 
     # ----------------------------------------------------------------------
     # SEQUENCE
