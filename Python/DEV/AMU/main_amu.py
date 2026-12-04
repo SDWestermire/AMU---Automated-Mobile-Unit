@@ -34,6 +34,8 @@ from amu_slot_timing import SlotTimingPolicy
 from amu_tx_counters import RadioTxCounters
 from amu_scheduler import TelemetryScheduler
 from amu_transport_qos import AMUTransportQoS
+from amu_cdc_client import PicoCommandClient
+from navigation_guidance import BoundedGuidance
 from transport_fs_v2 import TransportFSv2
 from fsm import ObjectiveFSM
 from ftm_shadow import FtmShadow
@@ -62,6 +64,16 @@ def run_amu_core():
     try:
         lora = init_lora(cfg)
         pico = init_pico(cfg)
+        pico_commands = PicoCommandClient(pico)
+        navigation_cfg = cfg.get("navigation") or {}
+        guidance = BoundedGuidance(
+            cfg.get("waypoints"),
+            waypoint_index=navigation_cfg.get(
+                "active_waypoint_index", cfg.get("active_waypoint_index", 0)
+            ),
+            gps_freshness_s=navigation_cfg.get("gps_freshness_s", 2.0),
+            heading_freshness_s=navigation_cfg.get("heading_freshness_s", 2.0),
+        )
         logger = init_logger(cfg)
         transport = AMUTransportQoS(cfg, lora)
         try:
@@ -92,12 +104,14 @@ def run_amu_core():
         print("[AMU] Nested telemetry.intervals override legacy interval aliases")
         pico_thread = threading.Thread(
             target=pico_listener,
-            args=(pico, logger, transport, fs_transport, stop_event),
+            args=(pico, logger, transport, fs_transport, stop_event,
+                  pico_commands, guidance),
             daemon=True)
         pico_thread.start()
         print("[AMU] Core running")
         while True:
             fs_transport.set_state(get_fsm_state_name(fsm))
+            transport.update_navigation(guidance.calculate())
             if ftm_shadow is not None:
                 ftm_shadow.poll(transport)
                 ftm_shadow.tick()
